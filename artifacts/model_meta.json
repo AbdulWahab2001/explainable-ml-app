@@ -1,0 +1,98 @@
+{
+  "model_name": "XGBoost",
+  "threshold": 0.2447630912065506,
+  "features": [
+    "HighBP",
+    "HighChol",
+    "CholCheck",
+    "BMI",
+    "Smoker",
+    "Stroke",
+    "HeartDiseaseorAttack",
+    "PhysActivity",
+    "Fruits",
+    "Veggies",
+    "HvyAlcoholConsump",
+    "AnyHealthcare",
+    "NoDocbcCost",
+    "GenHlth",
+    "MentHlth",
+    "PhysHlth",
+    "DiffWalk",
+    "Sex",
+    "Age",
+    "Education",
+    "Income"
+  ],
+  "target": "Diabetes_binary",
+  "class_names": [
+    "No diabetes",
+    "Prediabetes or diabetes"
+  ],
+  "positive_rate_train": 0.13933400346893723,
+  "cv_roc_auc": 0.8308208697311901,
+  "test_metrics": {
+    "roc_auc": 0.8277648792654182,
+    "pr_auc": 0.42486508896236674,
+    "brier": 0.09725716032425166,
+    "log_loss": 0.3138567987637504,
+    "threshold": 0.2447630912065506,
+    "accuracy": 0.8145695364238411,
+    "precision": 0.39048600056185034,
+    "recall": 0.5898995614655538,
+    "specificity": 0.8509400691597774,
+    "f1": 0.46991210277214335,
+    "accuracy_at_0.5": 0.8655195521917376,
+    "tn": 37158.0,
+    "fp": 6509.0,
+    "fn": 2899.0,
+    "tp": 4170.0
+  },
+  "best_params": {
+    "subsample": 0.85,
+    "reg_lambda": 1,
+    "n_estimators": 700,
+    "min_child_weight": 1,
+    "max_depth": 4,
+    "learning_rate": 0.02,
+    "gamma": 0.5,
+    "colsample_bytree": 0.8
+  },
+  "shap": {
+    "explainer": "TreeExplainer",
+    "feature_perturbation": "interventional",
+    "model_output": "probability",
+    "background_rows": 200,
+    "pickled": true
+  },
+  "lime": {
+    "num_samples": 5000,
+    "train_rows": 10000,
+    "seed": 42,
+    "kernel_width": "lime default = 0.75 * sqrt(21) on its scaled features",
+    "discretizer": "quartile",
+    "categorical": [
+      "HighBP",
+      "HighChol",
+      "CholCheck",
+      "Smoker",
+      "Stroke",
+      "HeartDiseaseorAttack",
+      "PhysActivity",
+      "Fruits",
+      "Veggies",
+      "HvyAlcoholConsump",
+      "AnyHealthcare",
+      "NoDocbcCost",
+      "DiffWalk",
+      "Sex"
+    ]
+  },
+  "bmi_p01_p99": [
+    18.0,
+    50.0
+  ],
+  "data_source": "UCI Machine Learning Repository, dataset id 891 (via ucimlrepo)",
+  "data_md5": "70c3eee6e145e1e8eff86893501de68c",
+  "trained_utc": "2026-12-10 19:50 UTC"
+}

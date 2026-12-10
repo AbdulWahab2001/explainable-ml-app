@@ -1,0 +1,6 @@
+model,cv_roc_auc_mean,cv_roc_auc_std,cv_avg_precision,cv_log_loss,train_roc_auc,n_candidates,search_seconds,best_params
+XGBoost,0.8308208697311901,0.0031902066514754223,0.43747746569139057,0.3113694373042709,0.846847559729856,25,262.4,"{""subsample"": 0.85, ""reg_lambda"": 1, ""n_estimators"": 700, ""min_child_weight"": 1, ""max_depth"": 4, ""learning_rate"": 0.02, ""gamma"": 0.5, ""colsample_bytree"": 0.8}"
+LightGBM,0.8307474929953041,0.0033133879475271627,0.4368082186669075,0.31153911703407144,0.8484761084195563,25,493.2,"{""subsample"": 0.7, ""reg_lambda"": 5, ""num_leaves"": 15, ""n_estimators"": 700, ""min_child_samples"": 50, ""learning_rate"": 0.02, ""colsample_bytree"": 0.8}"
+MLP,0.8278430111945415,0.003413211552197995,0.42492510555048757,0.313894603700489,0.8361287563231045,8,119.9,"{""clf__learning_rate_init"": 0.001, ""clf__hidden_layer_sizes"": [64], ""clf__alpha"": 0.001}"
+RandomForest,0.8265801391395712,0.003808993477552538,0.42858152969939256,0.31519736362345585,0.8686044593638467,10,512.1,"{""n_estimators"": 300, ""min_samples_leaf"": 20, ""max_features"": ""sqrt"", ""max_depth"": null}"
+LogisticRegression,0.8248213327730813,0.003008142272435231,0.41502328411335637,0.3168374842005896,0.826057610394028,12,44.1,"{""clf__C"": 12.32846739442066}"

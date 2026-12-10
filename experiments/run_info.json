@@ -1,0 +1,38 @@
+{
+  "python": "3.13.18",
+  "packages": {
+    "numpy": "2.4.6",
+    "pandas": "2.2.3",
+    "scikit-learn": "1.6.1",
+    "xgboost": "3.4.1",
+    "lightgbm": "4.6.0",
+    "shap": "0.54.1",
+    "lime": "0.2.0.1",
+    "streamlit": "1.68.0"
+  },
+  "config": {
+    "SEED": 42,
+    "TEST_SIZE": 0.2,
+    "TUNE_N": 60000,
+    "CV_FOLDS": 5,
+    "RUN_MLP": true,
+    "N_EVAL": 50,
+    "LIME_SAMPLES": 5000,
+    "LIME_TRAIN_N": 10000,
+    "SHAP_BG_N": 200
+  },
+  "data": {
+    "source": "UCI Machine Learning Repository, dataset id 891 (via ucimlrepo)",
+    "md5": "70c3eee6e145e1e8eff86893501de68c",
+    "n_rows": 253680,
+    "n_features": 21,
+    "positive_rate": 0.13933301797540207,
+    "n_exact_duplicates": 24206,
+    "n_feature_duplicates": 25772,
+    "n_conflicting_profiles": 1566,
+    "test_profile_seen_in_train": 0.13473667612740461
+  },
+  "deployed_model": "XGBoost",
+  "threshold": 0.2447630912065506,
+  "total_minutes": 28.0
+}

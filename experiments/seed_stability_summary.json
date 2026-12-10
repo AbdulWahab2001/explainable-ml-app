@@ -1,0 +1,14 @@
+{
+  "test_row": 247927,
+  "mean_pairwise_jaccard_top5": 0.8666666666666666,
+  "min_pairwise_jaccard_top5": 0.6666666666666666,
+  "features_in_top5_all_5_seeds": [
+    "GenHlth",
+    "HighBP",
+    "HighChol",
+    "CholCheck"
+  ],
+  "top3_identical_across_seeds": true,
+  "fidelity_mean": 0.4410164288986331,
+  "fidelity_std": 0.005018282032030821
+}
