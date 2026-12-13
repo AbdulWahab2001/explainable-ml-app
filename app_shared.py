@@ -30,10 +30,10 @@ INK = "#1B2631"
 CSS = """
 <style>
 :root {--brand: #0F766E; --brand2: #4338CA; --brand-soft: rgba(15,118,110,0.08); --brand-line: rgba(15,118,110,0.22);}
-.block-container {padding-top: 1.4rem; padding-bottom: 3rem; max-width: 1250px;}
+.block-container {padding-top: 4.2rem; padding-bottom: 3rem; max-width: 1250px;}
 .hero {background: linear-gradient(120deg, #0F766E 0%, #0E7490 45%, #4338CA 100%); border-radius: 18px;
        padding: 22px 28px; margin-bottom: 14px; color: #fff;}
-.hero h1 {color: #fff !important; font-size: 2.1rem; margin: 0 0 4px 0; padding: 0;}
+.hero .ttl {color: #fff; font-size: 2.1rem; font-weight: 800; line-height: 1.2; margin: 0 0 6px 0;}
 .hero p {color: #E6FFFA; font-size: 1.05rem; margin: 0;}
 .hero .tag {display: inline-block; background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.35);
             border-radius: 999px; padding: 2px 12px; font-size: 0.8rem; margin-top: 10px; color: #fff;}
@@ -68,7 +68,7 @@ HINT_COLOURS = [("#0F766E", "rgba(15,118,110,0.08)"), ("#4338CA", "rgba(67,56,20
 
 def hero(title, subtitle, tag=None):
     t = f'<div class="tag">{tag}</div>' if tag else ""
-    st.markdown(f'<div class="hero"><h1>{title}</h1><p>{subtitle}</p>{t}</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="hero"><div class="ttl">{title}</div><p>{subtitle}</p>{t}</div>', unsafe_allow_html=True)
 
 
 def section(num, title):
