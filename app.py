@@ -113,6 +113,51 @@ if submitted:
 
 res = ss.get("result")
 
+# ----------------------------------------------------------------------------- plain language
+def plain_words(res):
+    s, l, a = res["shap"], res["lime"], res["agreement"]
+    p1 = res["proba"]
+    band, _ = sh.fidelity_band(l["score"])
+    n_sh = len(a["shared"])
+    x = res["x"]
+    phi = np.asarray(s["phi"])
+    ups = [i for i in np.argsort(-phi) if phi[i] > 0.0005][:3]
+    downs = [i for i in np.argsort(phi) if phi[i] < -0.0005][:3]
+
+    def _li(i):
+        f = xu.FEATURES[i]
+        cls = "up" if phi[i] > 0 else "down"
+        return (f"<li>{xu.SHORT[f]}: <b>{xu.value_text(f, x[f])}</b> "
+                f"<span class='{cls}'>{phi[i] * 100:+.1f} pts</span></li>")
+
+    above = p1 >= THRESHOLD
+    st.markdown(
+        f'<div class="box"><h4>What the model says</h4>The model estimates a <b>{p1:.0%}</b> chance that a person with '
+        f'these answers has prediabetes or diabetes. The average person is at {s["base"]:.0%}. Because the estimate is '
+        f'{"at or above" if above else "below"} the {THRESHOLD:.0%} threshold, the person is classified as '
+        f'<b>{"likely" if above else "unlikely"}</b> to have it.</div>', unsafe_allow_html=True)
+    st.markdown(
+        '<div class="box"><h4>What moved the estimate</h4>'
+        + ('<div class="up">Raised it most</div><ul>' + "".join(_li(i) for i in ups) + "</ul>" if ups else "")
+        + ('<div class="down" style="margin-top:6px">Lowered it most</div><ul>' + "".join(_li(i) for i in downs) + "</ul>"
+           if downs else "")
+        + "</div>", unsafe_allow_html=True)
+    trust = [
+        f"<li><b>SHAP</b> is exact: the contributions add up to the estimate (error {s['abs_error']:.0e}).</li>",
+        f"<li><b>LIME</b> fit is <b>{band}</b> (R² {l['score']:.2f})"
+        + (", good enough to rely on." if l["score"] >= 0.7 else
+           ", below the 0.7 level needed to trust it alone, so treat it as a cross-check.") + "</li>",
+        f"<li>The two methods share <b>{n_sh} of 3</b> top answers"
+        + ("" if a["directional_agreement"] is None else
+           (" and agree on their direction." if a["directional_agreement"] == 1 else " but differ on direction."))
+        + "</li>",
+    ]
+    st.markdown(f'<div class="box"><h4>How much to trust this</h4><ul>{"".join(trust)}</ul></div>', unsafe_allow_html=True)
+    with st.expander("⚠️ Limitations of these explanations", expanded=True):
+        for t in xu.LIMITATIONS:
+            st.markdown(f"- {t}")
+
+
 # ----------------------------------------------------------------------------- prediction
 with right:
     sh.section(2, "Prediction")
@@ -144,6 +189,9 @@ with right:
             st.caption(f"{'✅' if ok else '⚠️'} This test respondent's true label is "
                        f"**{xu.CLASS_NAMES[ss.example_truth].lower()}**, so the model is "
                        f"{'right' if ok else 'wrong'} here.")
+        st.markdown("<div style='height:0.6rem'></div>", unsafe_allow_html=True)
+        sh.section(3, "In plain words")
+        plain_words(res)
 
 if res is None:
     st.stop()
@@ -153,7 +201,7 @@ p1 = res["proba"]
 
 # ----------------------------------------------------------------------------- explanations
 st.divider()
-sh.section(3, "Why? Local explanations", "both explain the same number: the predicted probability, on the 21 original answers")
+sh.section(4, "Why? Local explanations", "both explain the same number: the predicted probability, on the 21 original answers")
 st.markdown('<span class="up">Orange</span> pushes the estimate up, <span class="down">blue</span> pushes it down. '
             'Values are percentage points of probability.', unsafe_allow_html=True)
 cs, cl = st.columns(2, gap="large")
@@ -189,7 +237,7 @@ with cl:
 
 # ----------------------------------------------------------------------------- agreement
 st.divider()
-sh.section(4, "Do LIME and SHAP agree?", "features ranked by absolute importance")
+sh.section(5, "Do LIME and SHAP agree?", "features ranked by absolute importance")
 ga, gb = st.columns([1, 1.6], gap="large")
 with ga:
     n_sh = len(a["shared"])
@@ -208,50 +256,6 @@ with gb:
     fig = sh.agreement_figure(res)
     st.pyplot(fig)
     plt.close(fig)
-
-# ----------------------------------------------------------------------------- plain language
-st.divider()
-sh.section(5, "In plain words")
-x = res["x"]
-phi = np.asarray(s["phi"])
-ups = [i for i in np.argsort(-phi) if phi[i] > 0.0005][:3]
-downs = [i for i in np.argsort(phi) if phi[i] < -0.0005][:3]
-
-
-def _li(i):
-    f = xu.FEATURES[i]
-    cls = "up" if phi[i] > 0 else "down"
-    return (f"<li>{xu.SHORT[f]}: <b>{xu.value_text(f, x[f])}</b> "
-            f"<span class='{cls}'>{phi[i] * 100:+.1f} pts</span></li>")
-
-
-above = p1 >= THRESHOLD
-b1, b2, b3 = st.columns(3, gap="medium")
-b1.markdown(
-    f'<div class="box"><h4>What the model says</h4>The model estimates a <b>{p1:.0%}</b> chance that a person with '
-    f'these answers has prediabetes or diabetes. The average person is at {s["base"]:.0%}. Because the estimate is '
-    f'{"at or above" if above else "below"} the {THRESHOLD:.0%} threshold, the person is classified as '
-    f'<b>{"likely" if above else "unlikely"}</b> to have it.</div>', unsafe_allow_html=True)
-b2.markdown(
-    '<div class="box"><h4>What moved the estimate</h4>'
-    + ('<div class="up">Raised it most</div><ul>' + "".join(_li(i) for i in ups) + "</ul>" if ups else "")
-    + ('<div class="down" style="margin-top:6px">Lowered it most</div><ul>' + "".join(_li(i) for i in downs) + "</ul>"
-       if downs else "")
-    + "</div>", unsafe_allow_html=True)
-trust = [
-    f"<li><b>SHAP</b> is exact: the contributions add up to the estimate (error {s['abs_error']:.0e}).</li>",
-    f"<li><b>LIME</b> fit is <b>{band}</b> (R² {l['score']:.2f})"
-    + (", good enough to rely on." if l["score"] >= 0.7 else
-       ", below the 0.7 level needed to trust it alone, so treat it as a cross-check.") + "</li>",
-    f"<li>The two methods share <b>{n_sh} of 3</b> top answers"
-    + ("" if a["directional_agreement"] is None else
-       (" and agree on their direction." if a["directional_agreement"] == 1 else " but differ on direction."))
-    + "</li>",
-]
-b3.markdown(f'<div class="box"><h4>How much to trust this</h4><ul>{"".join(trust)}</ul></div>', unsafe_allow_html=True)
-with st.expander("⚠️ Limitations of these explanations", expanded=True):
-    for t in xu.LIMITATIONS:
-        st.markdown(f"- {t}")
 
 st.caption("Course project for Machine Learning, IBA Karachi. Not a medical tool. The model and explainers are "
            "loaded from saved artifacts; nothing is retrained when you use the app.")

@@ -23,11 +23,11 @@ The app is one page with five numbered sections:
 
 1. **Answers.** Enter one person's answers to the 21 questions, grouped into health conditions, body and general health, lifestyle, and background and care. Hover over ⓘ to see the exact survey question. To try a real held-out test respondent, use the sidebar's **Random**, **Low risk** or **High risk** buttons. Then press **Predict and explain**. Answers are validated first: missing or out-of-range values are rejected with a message.
 2. **Prediction.** Shows the predicted class, both class probabilities, and a gauge against the average respondent and the decision threshold.
-3. **Why? Local explanations.** Shows a SHAP waterfall and a LIME chart for the same output (probability), with diagnostics:
+3. **In plain words.** Shown right under the prediction, so the explanation is in front of you straight away. Says what the model estimates and which answers moved the estimate, how much to trust it, and the limitations of these explanations.
+4. **Why? Local explanations.** Shows a SHAP waterfall and a LIME chart for the same output (probability), with diagnostics:
    - SHAP: the baseline E[f(X)], reconstructed output, model output and absolute reconstruction error.
    - LIME: the weighted fidelity R² (with the course's quality band) and the black-box and surrogate predictions.
-4. **Do LIME and SHAP agree?** Shows top-3 agreement, directional agreement, and a chart comparing the two rankings.
-5. **In plain words.** Says what the model estimates and which answers moved the estimate, how much to trust it, and the limitations of these explanations.
+5. **Do LIME and SHAP agree?** Shows top-3 agreement, directional agreement, and a chart comparing the two rankings.
 
 Orange always means "raises the estimate" and blue "lowers it" (a colour-blind-safe palette). The app only loads saved artifacts and queries the model; nothing is retrained.
 
