@@ -346,8 +346,9 @@ def plain_language(res: dict, threshold: float, n_each: int = 3) -> str:
     else:
         lines.append("LIME and SHAP disagree on the most important answers for this person, so treat the "
                      "explanation with extra caution.")
-    if res["lime"]["score"] < 0.5:
-        lines.append(f"LIME's local fit is weak (R² = {res['lime']['score']:.2f}), so its chart is only a rough guide here.")
+    if res["lime"]["score"] < 0.7:
+        lines.append(f"LIME's local fit is below 0.7 (R² = {res['lime']['score']:.2f}), the level the course sets for "
+                     "trusting an explanation, so rely mainly on the SHAP explanation here.")
     return "\n\n".join(lines)
 
 

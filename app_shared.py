@@ -1,14 +1,15 @@
 """
-Shared helpers for the Streamlit app pages: artifact loading, colours, Vega-Lite chart specs,
-what-if / counterfactual search, live LIME stability check and CSV export.
-
-Everything here is inference only: the saved model is loaded and queried, never refitted.
+Helpers for the Streamlit app: cached artifact loading, theme/CSS, input widgets, polished charts
+and HTML result cards. Inference only: the saved model is loaded and queried, never refitted.
 """
-import io
 import json
 from pathlib import Path
 
 import joblib
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from matplotlib.patches import Wedge, FancyBboxPatch
 import numpy as np
 import pandas as pd
 import streamlit as st
@@ -17,54 +18,67 @@ import xai_utils as xu
 
 ROOT = Path(__file__).resolve().parent
 ART = ROOT / "artifacts"
-EXP = ROOT / "experiments"
 
-# Colour-blind-safe palette (orange vs blue instead of red vs green)
-UP = "#F5853F"       # raises the estimate (orange, tuned for a dark page)
-DOWN = "#4EA1E8"     # lowers the estimate (blue, tuned for a dark page)
+# ----------------------------------------------------------------------------- palette (dark theme, colour-blind safe)
+UP = "#F5853F"        # raises the estimate (orange)
+DOWN = "#4EA1E8"      # lowers the estimate (blue)
 UP_DARK = "#B4530C"
 DOWN_DARK = "#1D5F96"
+TEAL = "#2DD4BF"
 GREY = "#9AA4AF"
+MUTED = "#6B7380"
 INK = "#E6EDF3"
-PANEL = "#1C2027"     # chart background
+PANEL = "#1C2027"
+GRID = "#2C323C"
+
+plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 10, "axes.edgecolor": GRID,
+                     "text.color": INK, "axes.labelcolor": "#C9D1D9", "xtick.color": "#C9D1D9",
+                     "ytick.color": INK})
 
 CSS = """
 <style>
-:root {--brand: #14B8A6; --brand-text: #5EEAD4; --brand-soft: rgba(20,184,166,0.10); --brand-line: rgba(20,184,166,0.30);}
-.block-container {padding-top: 4.2rem; padding-bottom: 3rem; max-width: 1250px;}
+.block-container {padding-top: 4.2rem; padding-bottom: 3rem; max-width: 1200px;}
 .hero {background: linear-gradient(120deg, #0F766E 0%, #0E7490 45%, #4338CA 100%); border-radius: 18px;
-       padding: 22px 28px; margin-bottom: 14px; color: #fff;}
+       padding: 22px 28px; margin-bottom: 18px; color: #fff;}
 .hero .ttl {color: #fff; font-size: 2.1rem; font-weight: 800; line-height: 1.2; margin: 0 0 6px 0;}
 .hero p {color: #E6FFFA; font-size: 1.05rem; margin: 0;}
 .hero .tag {display: inline-block; background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.35);
             border-radius: 999px; padding: 2px 12px; font-size: 0.8rem; margin-top: 10px; color: #fff;}
-.sec {display: flex; align-items: center; gap: 10px; font-size: 1.45rem; font-weight: 700; margin: 6px 0 10px;}
+.sec {display: flex; align-items: center; gap: 10px; font-size: 1.4rem; font-weight: 700; margin: 18px 0 10px;}
 .sec .num {background: #0D9488; color: #fff; width: 32px; height: 32px; border-radius: 50%; display: inline-flex;
            align-items: center; justify-content: center; font-size: 1rem; font-weight: 700;}
-.hint {border-radius: 12px; padding: 12px 14px; font-size: 0.95rem; min-height: 120px; color: inherit;
-       border: 1px solid rgba(128,128,128,0.22); border-top: 5px solid var(--c); background: var(--bg);}
-.hint b.t {color: var(--c); font-size: 1rem;}
-div[data-testid="stMetric"] {background: var(--brand-soft); border: 1px solid var(--brand-line);
-       border-radius: 12px; padding: 10px 14px;}
-div[data-testid="stMetricValue"] {font-size: 1.5rem; color: var(--brand-text);}
+.sec .sub {font-size: 0.9rem; font-weight: 400; color: #9AA4AF; margin-left: 4px;}
+.grp {font-weight: 700; color: #5EEAD4; font-size: 1rem; margin-bottom: 2px;}
+.risk-card {border-radius: 16px; padding: 18px 22px; color: #fff; margin-bottom: 10px;}
+.risk-card .label {font-size: 1.02rem; font-weight: 600;}
+.risk-card .big {font-size: 3rem; font-weight: 800; line-height: 1.05; margin: 4px 0;}
+.risk-card .sub {font-size: 0.92rem;}
+.split {display: flex; height: 34px; border-radius: 10px; overflow: hidden; margin: 8px 0 4px; font-weight: 700;
+        font-size: 0.9rem;}
+.split div {display: flex; align-items: center; padding: 0 10px; color: #fff; white-space: nowrap;}
+.splitlab {display: flex; justify-content: space-between; font-size: 0.82rem; color: #9AA4AF;}
+.cards {display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; margin: 8px 0;}
+.card {background: rgba(20,184,166,0.07); border: 1px solid rgba(20,184,166,0.25); border-radius: 12px;
+       padding: 10px 12px;}
+.card .k {font-size: 0.78rem; color: #9AA4AF; text-transform: uppercase; letter-spacing: 0.03em;}
+.card .v {font-size: 1.2rem; font-weight: 700; color: #E6EDF3; margin: 2px 0;}
+.card .h {font-size: 0.8rem; color: #9AA4AF; line-height: 1.3;}
+.chip {display: inline-block; padding: 3px 11px; border-radius: 999px; font-size: 0.82rem; font-weight: 700;
+       margin: 3px 6px 3px 0; color: #fff;}
+.box {border-radius: 14px; padding: 14px 16px; border: 1px solid rgba(255,255,255,0.10);
+      background: rgba(255,255,255,0.03); margin-bottom: 10px; height: 100%;}
+.box h4 {margin: 0 0 6px 0; font-size: 1.02rem;}
+.box ul {margin: 4px 0 0 0; padding-left: 18px;}
+.up {color: #F5853F; font-weight: 700;} .down {color: #4EA1E8; font-weight: 700;}
+.stat {display: flex; justify-content: space-between; border-bottom: 1px dashed rgba(255,255,255,0.10);
+       padding: 5px 0; font-size: 0.92rem;}
 button[kind="primary"], button[data-testid="stBaseButton-primary"] {font-size: 1.05rem; font-weight: 700;
-       padding: 0.6rem 1.4rem; border-radius: 10px;
-       background: linear-gradient(120deg, #0F766E 0%, #0E7490 100%); border: none;}
-button[kind="secondary"], button[data-testid="stBaseButton-secondary"] {border-radius: 10px; border-color: var(--brand-line);}
-section[data-testid="stSidebar"] h2, section[data-testid="stSidebar"] h3 {color: var(--brand-text);}
-.stTabs [data-baseweb="tab"] {font-weight: 600;}
-.risk-card {border-radius: 16px; padding: 18px 22px; margin-bottom: 10px; color: #fff;}
-.risk-card .big {font-size: 2.8rem; font-weight: 800; line-height: 1.1;}
-.risk-card .label {font-size: 1.05rem; font-weight: 600;}
-.risk-card .sub {font-size: 0.92rem; margin-top: 4px;}
-.pill {display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.8rem;
-       font-weight: 600; margin-left: 6px; color: #fff;}
-.legend-up {color: #F5853F; font-weight: 700;} .legend-down {color: #4EA1E8; font-weight: 700;}
+       padding: 0.6rem 1.4rem; border-radius: 10px; background: linear-gradient(120deg, #0F766E 0%, #0E7490 100%);
+       border: none;}
+button[kind="secondary"], button[data-testid="stBaseButton-secondary"] {border-radius: 10px;}
+section[data-testid="stSidebar"] h2, section[data-testid="stSidebar"] h3 {color: #5EEAD4;}
 </style>
 """
-
-HINT_COLOURS = [("#2DD4BF", "rgba(45,212,191,0.07)"), ("#818CF8", "rgba(129,140,248,0.08)"),
-                ("#FB923C", "rgba(251,146,60,0.08)"), ("#C084FC", "rgba(192,132,252,0.08)")]
 
 
 def hero(title, subtitle, tag=None):
@@ -72,20 +86,9 @@ def hero(title, subtitle, tag=None):
     st.markdown(f'<div class="hero"><div class="ttl">{title}</div><p>{subtitle}</p>{t}</div>', unsafe_allow_html=True)
 
 
-def section(num, title):
-    st.markdown(f'<div class="sec"><span class="num">{num}</span>{title}</div>', unsafe_allow_html=True)
-
-
-def hint(i, title, body):
-    c, bg = HINT_COLOURS[i % len(HINT_COLOURS)]
-    return (f'<div class="hint" style="--c:{c};--bg:{bg}"><b class="t">{title}</b><br>{body}</div>')
-
-
-VL_CONFIG = {"font": "sans-serif", "view": {"stroke": None}, "background": "#1C2027", "padding": 12,
-             "axis": {"labelFontSize": 12, "titleFontSize": 12, "grid": False, "labelColor": "#C9D1D9",
-                      "titleColor": "#C9D1D9", "domainColor": "#4B5563", "tickColor": "#4B5563"},
-             "legend": {"labelFontSize": 12, "labelColor": "#C9D1D9", "titleColor": "#C9D1D9"},
-             "text": {"color": "#E6EDF3"}}
+def section(num, title, sub=""):
+    s = f'<span class="sub">{sub}</span>' if sub else ""
+    st.markdown(f'<div class="sec"><span class="num">{num}</span>{title}{s}</div>', unsafe_allow_html=True)
 
 
 # ----------------------------------------------------------------------------- loading
@@ -108,42 +111,17 @@ def load_artifacts():
     return meta, model, shap_explainer, lime_train, examples
 
 
-@st.cache_data(show_spinner=False)
-def load_experiments():
-    """Saved experiment records from the Colab run (read-only), for the insights page."""
-    out = {}
-    def csv(name, **kw):
-        p = EXP / name
-        return pd.read_csv(p, **kw) if p.exists() else None
-    def js(name):
-        p = EXP / name
-        return json.loads(p.read_text()) if p.exists() else None
-    out["test_metrics"] = csv("test_metrics.csv", index_col=0)
-    out["cv_summary"] = csv("cv_summary.csv")
-    out["global_shap"] = csv("global_mean_abs_shap.csv")
-    xe = csv("xai_eval_30.csv")
-    if xe is None:
-        full = csv("xai_eval.csv")
-        xe = full[full.order < 30] if full is not None else None
-    out["xai30"] = xe
-    out["tradeoff"] = js("tradeoff.json")
-    out["cases"] = js("cases.json")
-    out["stability"] = js("seed_stability_summary.json")
-    out["run_info"] = js("run_info.json")
-    return out
-
-
-# ----------------------------------------------------------------------------- answers
+# ----------------------------------------------------------------------------- inputs
 DEFAULTS = {f: 0 for f in xu.BINARY}
 DEFAULTS.update({"CholCheck": 1, "AnyHealthcare": 1, "Fruits": 1, "Veggies": 1, "PhysActivity": 1,
                  "BMI": 27, "GenHlth": 3, "MentHlth": 0, "PhysHlth": 0, "Age": 8, "Education": 5, "Income": 6})
 SELECT_FEATURES = ["GenHlth", "Age", "Education", "Income"]
 NUMBER_FEATURES = ["BMI", "MentHlth", "PhysHlth"]
-STEPS = [
-    ("Health conditions", "🩺", ["HighBP", "HighChol", "CholCheck", "Stroke", "HeartDiseaseorAttack", "DiffWalk"]),
-    ("Body and general health", "⚖️", ["BMI", "GenHlth", "MentHlth", "PhysHlth"]),
-    ("Lifestyle", "🏃", ["Smoker", "PhysActivity", "Fruits", "Veggies", "HvyAlcoholConsump"]),
-    ("Background and care", "👤", ["Sex", "Age", "Education", "Income", "AnyHealthcare", "NoDocbcCost"]),
+GROUPS = [
+    ("🩺 Health conditions", ["HighBP", "HighChol", "CholCheck", "Stroke", "HeartDiseaseorAttack", "DiffWalk"]),
+    ("⚖️ Body and general health", ["BMI", "GenHlth", "MentHlth", "PhysHlth"]),
+    ("🏃 Lifestyle", ["Smoker", "PhysActivity", "Fruits", "Veggies", "HvyAlcoholConsump"]),
+    ("👤 Background and care", ["Sex", "Age", "Education", "Income", "AnyHealthcare", "NoDocbcCost"]),
 ]
 
 
@@ -158,308 +136,215 @@ def from_widget(f, val):
     return inv.get(val, val)
 
 
-def answer_widget(f, key, on_change=None, args=None, label=None):
-    """One input widget for feature f. The caller sets st.session_state[key] before calling."""
-    label = label or xu.SHORT[f]
+def answer_widget(f, key):
     if f in NUMBER_FEATURES:
         lo, hi = xu.FEATURE_RANGES[f]
-        return st.number_input(label, min_value=lo, max_value=hi, step=1, key=key, help=xu.QUESTION[f],
-                               on_change=on_change, args=args)
+        return st.number_input(xu.SHORT[f], min_value=lo, max_value=hi, step=1, key=key, help=xu.QUESTION[f])
     if f in SELECT_FEATURES:
-        return st.selectbox(label, list(xu.CODE_LABELS[f].values()), key=key, help=xu.QUESTION[f],
-                            on_change=on_change, args=args)
-    return st.radio(label, list(xu.CODE_LABELS[f].values()), key=key, horizontal=True, help=xu.QUESTION[f],
-                    on_change=on_change, args=args)
+        return st.selectbox(xu.SHORT[f], list(xu.CODE_LABELS[f].values()), key=key, help=xu.QUESTION[f])
+    return st.radio(xu.SHORT[f], list(xu.CODE_LABELS[f].values()), key=key, horizontal=True, help=xu.QUESTION[f])
 
 
-# ----------------------------------------------------------------------------- charts (Vega-Lite)
-def _fmt_pts(v):
-    return f"{v * 100:+.1f}"
+# ----------------------------------------------------------------------------- helpers
+def answer_label(f, x):
+    return f"{xu.SHORT[f]}: {xu.value_text(f, x[f])}"
 
 
-def shap_spec(res, max_display=10):
-    """Waterfall of SHAP values read top-down: starts at the average estimate, ends at this person's."""
+def fidelity_band(r2):
+    """LIME fidelity bands from Ch. 19 (Sec. 2.6) of the course notes."""
+    if r2 > 0.9:
+        return "excellent", "#0D9488"
+    if r2 > 0.7:
+        return "good", "#1D5F96"
+    if r2 > 0.5:
+        return "moderate", "#8C6D1F"
+    return "poor", "#B4530C"
+
+
+def _fig(w, h):
+    fig, ax = plt.subplots(figsize=(w, h), facecolor=PANEL)
+    ax.set_facecolor(PANEL)
+    for s in ax.spines.values():
+        s.set_visible(False)
+    return fig, ax
+
+
+# ----------------------------------------------------------------------------- charts
+def gauge_figure(p, base, thr):
+    """Half-ring gauge: blue zone below the decision threshold, orange above; needle at this person."""
+    fig, ax = plt.subplots(figsize=(5.2, 3.0), facecolor=PANEL)
+    ax.set_facecolor(PANEL)
+    ax.set_xlim(-1.25, 1.25)
+    ax.set_ylim(-0.38, 1.18)
+    ax.set_aspect("equal")
+    ax.axis("off")
+    ang = lambda v: 180 - 180 * v   # 0% at the left, 100% at the right
+    r, w = 1.0, 0.24
+    ax.add_patch(Wedge((0, 0), r, ang(thr), 180, width=w, color=DOWN, alpha=0.28, lw=0))
+    ax.add_patch(Wedge((0, 0), r, 0, ang(thr), width=w, color=UP, alpha=0.28, lw=0))
+    col = UP if p >= thr else DOWN
+    ax.add_patch(Wedge((0, 0), r, ang(p), 180, width=w, color=col, lw=0))
+    for v, lab in ((0, "0%"), (0.25, "25%"), (0.5, "50%"), (0.75, "75%"), (1, "100%")):
+        a = np.deg2rad(ang(v))
+        ax.text(1.14 * np.cos(a), 1.14 * np.sin(a), lab, ha="center", va="center", fontsize=8, color=GREY)
+    for v, lab, ls in ((thr, f"threshold {thr:.0%}", "--"), (base, f"average {base:.0%}", ":")):
+        a = np.deg2rad(ang(v))
+        ax.plot([0.72 * np.cos(a), 1.02 * np.cos(a)], [0.72 * np.sin(a), 1.02 * np.sin(a)], color=INK, lw=1.4, ls=ls)
+    a = np.deg2rad(ang(p))
+    ax.plot([0, 0.68 * np.cos(a)], [0, 0.68 * np.sin(a)], color=INK, lw=3, solid_capstyle="round")
+    ax.add_patch(plt.Circle((0, 0), 0.06, color=INK))
+    ax.text(0, -0.17, f"{p:.1%}", ha="center", va="center", fontsize=24, fontweight="bold", color=col)
+    ax.text(-1.0, -0.33, f"┄ average {base:.1%}", ha="left", va="center", fontsize=8, color=GREY)
+    ax.text(1.0, -0.33, f"– – threshold {thr:.1%}", ha="right", va="center", fontsize=8, color=GREY)
+    fig.tight_layout(pad=0.2)
+    return fig
+
+
+def shap_waterfall(res, max_display=8):
+    """Polished waterfall read top-down: average person -> each answer's push -> this person."""
     phi = np.asarray(res["shap"]["phi"])
-    base = res["shap"]["base"]
+    base, final = res["shap"]["base"], res["shap"]["recon"]
+    x = res["x"]
     order = list(np.argsort(-np.abs(phi)))
     keep, rest = order[:max_display], order[max_display:]
-    items = [(f"{xu.SHORT[xu.FEATURES[i]]} = {xu.value_text(xu.FEATURES[i], res['x'][xu.FEATURES[i]])}",
-              float(phi[i])) for i in keep]
+    items = [(answer_label(xu.FEATURES[i], x), float(phi[i])) for i in keep]
     if rest:
         items.append((f"{len(rest)} other answers combined", float(phi[rest].sum())))
-    rows, start = [], base
-    for k, (label, v) in enumerate(items):
-        end = start + v
-        rows.append({"label": label, "start": start, "end": end, "points": round(v * 100, 2),
-                     "pts_txt": _fmt_pts(v), "direction": "raises" if v >= 0 else "lowers",
-                     "textpos": max(start, end), "from_pct": f"{start:.1%}", "to_pct": f"{end:.1%}", "k": k})
-        start = end
-    lo = min([base] + [min(r["start"], r["end"]) for r in rows])
-    hi = max([base] + [max(r["start"], r["end"]) for r in rows])
-    pad = max(hi - lo, 0.02) * 0.18
-    df = pd.DataFrame(rows)
-    spec = {
-        "height": 30 * len(rows) + 30, "width": "container",
-        "layer": [
-            {"mark": {"type": "bar", "cornerRadius": 2, "height": {"band": 0.68}},
-             "encoding": {
-                 "y": {"field": "label", "type": "nominal", "sort": None,
-                       "axis": {"title": None, "labelLimit": 300}},
-                 "x": {"field": "start", "type": "quantitative", "title": "Predicted probability",
-                       "scale": {"domain": [max(0, lo - pad), min(1, hi + pad)], "zero": False},
-                       "axis": {"format": ".0%"}},
-                 "x2": {"field": "end"},
-                 "color": {"field": "direction", "type": "nominal",
-                           "scale": {"domain": ["raises", "lowers"], "range": [UP, DOWN]},
-                           "legend": {"orient": "bottom", "title": None}},
-                 "tooltip": [{"field": "label", "title": "Answer"},
-                             {"field": "pts_txt", "title": "Effect (percentage points)"},
-                             {"field": "from_pct", "title": "Running total before"},
-                             {"field": "to_pct", "title": "Running total after"}]}},
-            {"mark": {"type": "text", "align": "left", "dx": 4, "fontSize": 11, "color": INK},
-             "encoding": {"y": {"field": "label", "type": "nominal", "sort": None},
-                          "x": {"field": "textpos", "type": "quantitative"},
-                          "text": {"field": "pts_txt"}}},
-            {"data": {"values": [{"x": float(base), "t": f"average {base:.1%}"},
-                                 {"x": float(res['shap']['recon']), "t": f"this person {res['shap']['recon']:.1%}"}]},
-             "mark": {"type": "rule", "strokeDash": [4, 3], "color": GREY},
-             "encoding": {"x": {"field": "x", "type": "quantitative"},
-                          "tooltip": [{"field": "t", "title": "Line"}]}},
-        ],
-        "config": VL_CONFIG,
-    }
-    return df, spec
-
-
-def lime_spec(res, max_display=10):
-    w = np.asarray(res["lime"]["weights"])
-    order = list(np.argsort(-np.abs(w)))[:max_display]
-    rows = [{"rule": res["lime"]["rules"].get(xu.FEATURES[i], xu.FEATURES[i]),
-             "answer": f"{xu.SHORT[xu.FEATURES[i]]} = {xu.value_text(xu.FEATURES[i], res['x'][xu.FEATURES[i]])}",
-             "weight": float(w[i]), "pts_txt": _fmt_pts(w[i]),
-             "direction": "raises" if w[i] >= 0 else "lowers"} for i in order]
-    df = pd.DataFrame(rows)
-    spec = {
-        "height": 30 * len(rows) + 20, "width": "container",
-        "layer": [
-            {"mark": {"type": "bar", "cornerRadius": 2, "height": {"band": 0.68}},
-             "encoding": {
-                 "y": {"field": "rule", "type": "nominal", "sort": None, "axis": {"title": None, "labelLimit": 300}},
-                 "x": {"field": "weight", "type": "quantitative", "title": "LIME weight (change in probability)",
-                       "axis": {"format": "+.0%"}},
-                 "color": {"field": "direction", "type": "nominal",
-                           "scale": {"domain": ["raises", "lowers"], "range": [UP, DOWN]},
-                           "legend": {"orient": "bottom", "title": None}},
-                 "tooltip": [{"field": "answer", "title": "Answer"}, {"field": "rule", "title": "LIME rule"},
-                             {"field": "pts_txt", "title": "Weight (percentage points)"}]}},
-            {"data": {"values": [{"x": 0}]}, "mark": {"type": "rule", "color": INK},
-             "encoding": {"x": {"field": "x", "type": "quantitative"}}},
-        ],
-        "config": VL_CONFIG,
-    }
-    return df, spec
-
-
-def compare_spec(p_before, p_after, threshold):
-    df = pd.DataFrame([{"which": "Original answers", "p": float(p_before), "txt": f"{p_before:.1%}"},
-                       {"which": "With your changes", "p": float(p_after), "txt": f"{p_after:.1%}"}])
-    spec = {
-        "height": 110, "width": "container",
-        "layer": [
-            {"mark": {"type": "bar", "cornerRadius": 3, "height": {"band": 0.6}},
-             "encoding": {"y": {"field": "which", "type": "nominal", "sort": None, "axis": {"title": None}},
-                          "x": {"field": "p", "type": "quantitative", "title": "Predicted probability",
-                                "scale": {"domain": [0, max(0.5, float(p_before), float(p_after)) * 1.1]},
-                                "axis": {"format": ".0%"}},
-                          "color": {"field": "which", "type": "nominal", "legend": None,
-                                    "scale": {"range": [GREY, DOWN if p_after <= p_before else UP]}},
-                          "tooltip": [{"field": "which", "title": "Version"}, {"field": "txt", "title": "Probability"}]}},
-            {"mark": {"type": "text", "align": "left", "dx": 4, "fontSize": 12, "color": INK},
-             "encoding": {"y": {"field": "which", "type": "nominal", "sort": None},
-                          "x": {"field": "p", "type": "quantitative"}, "text": {"field": "txt"}}},
-            {"data": {"values": [{"x": float(threshold), "t": f"decision threshold {threshold:.0%}"}]},
-             "mark": {"type": "rule", "strokeDash": [4, 3], "color": GREY},
-             "encoding": {"x": {"field": "x", "type": "quantitative"},
-                          "tooltip": [{"field": "t", "title": "Line"}]}},
-        ],
-        "config": VL_CONFIG,
-    }
-    return df, spec
-
-
-def stability_spec(long_df, order):
-    spec = {
-        "height": 30 * len(order) + 20, "width": "container",
-        "layer": [
-            {"mark": {"type": "bar", "color": GREY, "opacity": 0.55, "height": {"band": 0.6}},
-             "encoding": {"y": {"field": "feature", "type": "nominal", "sort": order, "axis": {"title": None}},
-                          "x": {"aggregate": "mean", "field": "weight", "type": "quantitative",
-                                "title": "LIME weight: mean and spread over 5 seeds", "axis": {"format": "+.0%"}},
-                          "tooltip": [{"field": "feature", "title": "Answer"},
-                                      {"aggregate": "mean", "field": "weight", "title": "Mean weight", "format": "+.3f"},
-                                      {"aggregate": "stdev", "field": "weight", "title": "SD", "format": ".3f"}]}},
-            {"mark": {"type": "errorbar", "extent": "stdev", "color": INK},
-             "encoding": {"y": {"field": "feature", "type": "nominal", "sort": order},
-                          "x": {"field": "weight", "type": "quantitative"}}},
-            {"mark": {"type": "point", "filled": True, "color": INK, "size": 28},
-             "encoding": {"y": {"field": "feature", "type": "nominal", "sort": order},
-                          "x": {"field": "weight", "type": "quantitative"},
-                          "tooltip": [{"field": "seed", "title": "Seed"}, {"field": "weight", "format": "+.3f"}]}},
-        ],
-        "config": VL_CONFIG,
-    }
-    return spec
-
-
-def gauge_figure(p, base, thr):
-    import matplotlib.pyplot as plt
-    fig, ax = plt.subplots(figsize=(6.4, 1.35), facecolor=PANEL)
-    ax.set_facecolor(PANEL)
-    ax.axvspan(0, thr, color=DOWN, alpha=0.22, lw=0)
-    ax.axvspan(thr, 1, color=UP, alpha=0.22, lw=0)
-    ax.axvline(thr, color=GREY, ls="--", lw=1)
-    ax.axvline(base, color=GREY, lw=1)
-    ax.plot([p], [0.62], marker="v", ms=15, color=INK, clip_on=False)
-    ha = "left" if p < 0.1 else ("right" if p > 0.9 else "center")
-    ax.text(p, 1.04, f"This person {p:.1%}" if p < 0.1 else f"This person {p:.0%}", ha=ha, va="bottom",
-            fontsize=9.5, fontweight="bold", color=INK, transform=ax.get_xaxis_transform())
-    ax.text(base - 0.008, 0.14, f"average {base:.0%}", ha="right", va="center", fontsize=7.5, color=GREY)
-    ax.text(thr + 0.008, 0.14, f"threshold {thr:.0%}", ha="left", va="center", fontsize=7.5, color=GREY)
-    ax.set_xlim(0, 1)
-    ax.set_ylim(0, 1)
-    ax.set_yticks([])
-    ax.set_xticks([0, 0.25, 0.5, 0.75, 1])
-    ax.set_xticklabels(["0%", "25%", "50%", "75%", "100%"], fontsize=8, color="#C9D1D9")
-    ax.tick_params(axis="x", length=0)
-    for s in ["top", "right", "left"]:
-        ax.spines[s].set_visible(False)
-    ax.spines["bottom"].set_color("#4B5563")
+    n = len(items)
+    fig, ax = _fig(7.6, 0.52 * (n + 2) + 0.9)
+    ys = list(range(n + 1, -1, -1))           # top row = average person, bottom row = this person
+    run = base
+    lefts = []
+    for _, v in items:
+        lefts.append(run)
+        run += v
+    lo = min([base, final] + [min(l, l + v) for l, (_, v) in zip(lefts, items)])
+    hi = max([base, final] + [max(l, l + v) for l, (_, v) in zip(lefts, items)])
+    span = max(hi - lo, 0.02)
+    pad = span * 0.16
+    ax.set_xlim(max(0, lo - pad), min(1.0, hi + pad * 1.6))
+    # start and end rows
+    ax.scatter([base], [ys[0]], s=90, color=GREY, zorder=3)
+    ax.text(base, ys[0] + 0.38, f"{base:.1%}", ha="center", fontsize=9, color=GREY)
+    ax.scatter([final], [ys[-1]], s=140, color=UP if final >= base else DOWN, zorder=3, edgecolor=INK, lw=1)
+    ax.text(final, ys[-1] - 0.55, f"{final:.1%}", ha="center", fontsize=10.5, fontweight="bold",
+            color=UP if final >= base else DOWN)
+    for k, ((label, v), left) in enumerate(zip(items, lefts)):
+        y = ys[k + 1]
+        c = UP if v >= 0 else DOWN
+        ax.barh(y, v, left=left, height=0.62, color=c, lw=0, zorder=2)
+        ax.plot([left + v, left + v], [y - 0.31, ys[k + 2] + 0.31], color=MUTED, lw=0.8, ls=":", zorder=1)
+        ax.text(max(left, left + v) + span * 0.015, y, f"{v * 100:+.1f} pts", va="center", fontsize=9,
+                color=c, fontweight="bold")
+    ax.plot([base, base], [ys[0] - 0.2, ys[1] + 0.3], color=MUTED, lw=0.8, ls=":")
+    labels = ["Average person"] + [lab for lab, _ in items] + ["This person"]
+    ax.set_yticks(ys)
+    ax.set_yticklabels(labels, fontsize=9.5)
+    for t in (ax.get_yticklabels()[0], ax.get_yticklabels()[-1]):
+        t.set_fontweight("bold")
+    ax.tick_params(axis="y", length=0, pad=8)
+    ax.tick_params(axis="x", length=0, labelsize=8.5)
+    ax.xaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0, decimals=0))
+    ax.grid(axis="x", color=GRID, lw=0.8)
+    ax.set_axisbelow(True)
+    ax.set_ylim(-0.9, n + 1.8)
+    ax.set_xlabel("Estimated probability of prediabetes or diabetes", fontsize=9)
     fig.tight_layout()
     return fig
 
 
-# ----------------------------------------------------------------------------- what-if / counterfactuals
-ACTIONABLE_NOTE = ("Only answers a person could realistically change are tried: BMI, general health, "
-                   "poor physical- and mental-health days, physical activity, fruit and vegetables. "
-                   "Age, sex, income, education and past diagnoses are left as they are.")
+def lime_bars(res, max_display=8):
+    """Diverging bars of LIME weights, labelled with the person's answers."""
+    w = np.asarray(res["lime"]["weights"])
+    x = res["x"]
+    order = list(np.argsort(-np.abs(w)))[:max_display][::-1]
+    vals = [w[i] for i in order]
+    labels = [answer_label(xu.FEATURES[i], x) for i in order]
+    n = len(order)
+    fig, ax = _fig(7.6, 0.5 * n + 1.1)
+    m = max(abs(v) for v in vals) if vals else 0.01
+    ax.set_xlim(-m * 1.35, m * 1.35)
+    ax.axvspan(-m * 1.35, 0, color=DOWN, alpha=0.05, lw=0)
+    ax.axvspan(0, m * 1.35, color=UP, alpha=0.05, lw=0)
+    for y, v in enumerate(vals):
+        c = UP if v >= 0 else DOWN
+        ax.barh(y, v, height=0.62, color=c, lw=0, zorder=2)
+        ax.text(v + (m * 0.03 if v >= 0 else -m * 0.03), y, f"{v * 100:+.1f} pts", va="center",
+                ha="left" if v >= 0 else "right", fontsize=9, color=c, fontweight="bold")
+    ax.axvline(0, color=INK, lw=1)
+    ax.set_yticks(range(n))
+    ax.set_yticklabels(labels, fontsize=9.5)
+    ax.set_ylim(-0.7, n - 0.3)
+    ax.tick_params(axis="y", length=0, pad=8)
+    ax.tick_params(axis="x", length=0, labelsize=8.5)
+    ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v * 100:+g}"))
+    ax.grid(axis="x", color=GRID, lw=0.8)
+    ax.set_axisbelow(True)
+    ax.set_xlabel("Effect on the estimate in LIME's local model (percentage points)", fontsize=9)
+    ax.text(-m * 1.3, n - 0.45, "◀ lowers the estimate", fontsize=8.5, color=DOWN, va="top")
+    ax.text(m * 1.3, n - 0.45, "raises the estimate ▶", fontsize=8.5, color=UP, va="top", ha="right")
+    fig.tight_layout()
+    return fig
 
 
-def _candidates(x: dict):
-    """Healthier values to try for each changeable answer: (feature, new value, description)."""
-    out = []
-    bmi = int(x["BMI"])
-    for nb in sorted({bmi - 2, bmi - 5, 24}):
-        if 18 <= nb < bmi:
-            out.append(("BMI", nb, f"BMI {bmi} → {nb}"))
-    if int(x["GenHlth"]) > 1:
-        g = int(x["GenHlth"]) - 1
-        out.append(("GenHlth", g, f"General health {xu.value_text('GenHlth', x['GenHlth'])} → "
-                                  f"{xu.value_text('GenHlth', g)}"))
-    for f, word in (("PhysHlth", "Poor physical-health days"), ("MentHlth", "Poor mental-health days")):
-        if int(x[f]) > 0:
-            out.append((f, 0, f"{word} {int(x[f])} → 0"))
-    for f, text in (("PhysActivity", "Start physical activity"), ("Fruits", "Eat fruit daily"),
-                    ("Veggies", "Eat vegetables daily")):
-        if int(x[f]) == 0:
-            out.append((f, 1, text))
-    return out
+def agreement_figure(res, k_show=5):
+    """Two ranked lists side by side; lines join the same answer, shaded rows are the top 3."""
+    w = np.asarray(res["lime"]["weights"])
+    phi = np.asarray(res["shap"]["phi"])
+    tl = xu.top_k(w, k_show)
+    ts = xu.top_k(phi, k_show)
+    shared3 = set(res["agreement"]["shared"])
+    fig, ax = _fig(7.6, 0.55 * k_show + 1.25)
+    ax.set_xlim(0, 10)
+    ax.set_ylim(-0.6, k_show + 0.9)
+    ax.axis("off")
+    ax.add_patch(FancyBboxPatch((0.05, k_show - 3 - 0.45), 9.9, 3.0, boxstyle="round,pad=0,rounding_size=0.15",
+                                color="#14B8A6", alpha=0.08, lw=0))
+    ax.text(2.2, k_show + 0.45, "LIME ranking", ha="center", fontsize=10.5, fontweight="bold", color=INK)
+    ax.text(7.8, k_show + 0.45, "SHAP ranking", ha="center", fontsize=10.5, fontweight="bold", color=INK)
+    yl = {f: k_show - 1 - i for i, f in enumerate(tl)}
+    ys = {f: k_show - 1 - i for i, f in enumerate(ts)}
+    for f in set(tl) & set(ts):
+        hl = f in shared3
+        ax.plot([4.35, 5.65], [yl[f], ys[f]], color="#2DD4BF" if hl else MUTED, lw=2.2 if hl else 1,
+                alpha=1 if hl else 0.7)
+    for f, y in yl.items():
+        v = w[xu.FEATURES.index(f)]
+        hl = f in shared3
+        ax.text(0.3, y, f"{k_show - y}", fontsize=9, color=GREY, va="center")
+        ax.text(0.75, y, xu.SHORT[f], fontsize=9.5, va="center", color=INK, fontweight="bold" if hl else "normal")
+        ax.text(4.25, y, f"{v * 100:+.1f}", fontsize=9, va="center", ha="right", color=UP if v >= 0 else DOWN,
+                fontweight="bold")
+    for f, y in ys.items():
+        v = phi[xu.FEATURES.index(f)]
+        hl = f in shared3
+        ax.text(5.75, y, f"{v * 100:+.1f}", fontsize=9, va="center", color=UP if v >= 0 else DOWN, fontweight="bold")
+        ax.text(6.55, y, xu.SHORT[f], fontsize=9.5, va="center", color=INK, fontweight="bold" if hl else "normal")
+        ax.text(9.75, y, f"{k_show - y}", fontsize=9, color=GREY, va="center", ha="right")
+    ax.text(5, -0.5, "Shaded rows = top 3 · lines join the same answer · bold = in both top-3 lists · values in percentage points",
+            ha="center", fontsize=8, color=GREY)
+    fig.tight_layout(pad=0.3)
+    return fig
 
 
-def counterfactuals(model, x: dict, threshold: float, max_steps: int = 3):
-    """Single changes ranked by how much they lower the estimate, plus a greedy path of up to
-    `max_steps` changes that tries to get below the decision threshold. Inference only."""
-    p0 = float(xu.positive_proba(model, pd.DataFrame([x], columns=xu.FEATURES))[0])
-    cands = _candidates(x)
-    singles = pd.DataFrame(columns=["change", "feature", "new_p", "delta_pts"])
-    if cands:
-        rows = []
-        for f, v, _ in cands:
-            r = dict(x)
-            r[f] = v
-            rows.append(r)
-        ps = xu.positive_proba(model, pd.DataFrame(rows, columns=xu.FEATURES))
-        singles = pd.DataFrame({"change": [c[2] for c in cands], "feature": [c[0] for c in cands],
-                                "new_p": ps, "delta_pts": (ps - p0) * 100})
-        singles = (singles.sort_values("new_p").groupby("feature", as_index=False).first()
-                   .sort_values("new_p").reset_index(drop=True))
-        singles = singles[singles.delta_pts < -0.05]
-    path, cur, p_cur, used = [], dict(x), p0, set()
-    for _ in range(max_steps):
-        if p_cur < threshold:
-            break
-        cs = [c for c in _candidates(cur) if c[0] not in used]
-        if not cs:
-            break
-        rows = []
-        for f, v, _ in cs:
-            r = dict(cur)
-            r[f] = v
-            rows.append(r)
-        ps = xu.positive_proba(model, pd.DataFrame(rows, columns=xu.FEATURES))
-        j = int(np.argmin(ps))
-        if ps[j] >= p_cur - 0.0005:
-            break
-        f, v, desc = cs[j]
-        cur[f] = v
-        used.add(f)
-        path.append({"step": len(path) + 1, "change": desc, "new_p": float(ps[j]),
-                     "delta_pts": float((ps[j] - p_cur) * 100)})
-        p_cur = float(ps[j])
-    return p0, singles, pd.DataFrame(path), p_cur
+# ----------------------------------------------------------------------------- HTML pieces
+def cards_html(items):
+    """items: list of (label, value, hint) -> responsive grid of small cards."""
+    cells = "".join(f'<div class="card"><div class="k">{k}</div><div class="v">{v}</div><div class="h">{h}</div></div>'
+                    for k, v, h in items)
+    return f'<div class="cards">{cells}</div>'
 
 
-# ----------------------------------------------------------------------------- live LIME stability
-def lime_stability(model, lime_train, x: pd.DataFrame, seeds=range(5), num_samples=5000, top=5):
-    rows, sets, fids = [], {}, {}
-    for s in seeds:
-        le = xu.build_lime_explainer(lime_train, seed=s)
-        l = xu.lime_explain(le, model, x, num_samples=num_samples)
-        sets[s] = xu.top_k(l["weights"], top)
-        fids[s] = l["score"]
-        for j, f in enumerate(xu.FEATURES):
-            rows.append({"seed": s, "feature": xu.SHORT[f], "code": f, "weight": float(l["weights"][j])})
-    long_df = pd.DataFrame(rows)
-    seeds = list(seeds)
-    jac = [len(set(sets[a]) & set(sets[b])) / len(set(sets[a]) | set(sets[b]))
-           for i, a in enumerate(seeds) for b in seeds[i + 1:]]
-    top3_same = len({tuple(sets[s][:3]) for s in seeds}) == 1
-    in_all = [f for f in sets[seeds[0]] if all(f in sets[s] for s in seeds)]
-    table = pd.DataFrame({"Seed": seeds, "Fidelity R²": [round(fids[s], 3) for s in seeds],
-                          "Top-5 answers": [", ".join(xu.SHORT[f] for f in sets[s]) for s in seeds]})
-    summary = {"mean_jaccard": float(np.mean(jac)), "min_jaccard": float(np.min(jac)),
-               "top3_same": top3_same, "in_all": in_all,
-               "fid_min": float(min(fids.values())), "fid_max": float(max(fids.values()))}
-    return long_df, table, summary
+def chip(text, colour):
+    return f'<span class="chip" style="background:{colour}">{text}</span>'
 
 
-# ----------------------------------------------------------------------------- export
-def result_csv(res, threshold, meta) -> bytes:
-    s, l, a = res["shap"], res["lime"], res["agreement"]
-    per = pd.DataFrame({
-        "feature": xu.FEATURES,
-        "question": [xu.QUESTION[f] for f in xu.FEATURES],
-        "answer": [xu.value_text(f, res["x"][f]) for f in xu.FEATURES],
-        "code": [res["x"][f] for f in xu.FEATURES],
-        "shap_value": np.round(s["phi"], 6),
-        "lime_weight": np.round(l["weights"], 6),
-        "lime_rule": [l["rules"].get(f, "") for f in xu.FEATURES],
-    })
-    summary = pd.DataFrame([
-        ("model", meta.get("model_name", "")),
-        ("predicted_probability", round(res["proba"], 6)),
-        ("decision_threshold", round(threshold, 6)),
-        ("predicted_class", int(res["proba"] >= threshold)),
-        ("shap_baseline", round(s["base"], 6)), ("shap_reconstruction", round(s["recon"], 6)),
-        ("shap_abs_error", s["abs_error"]), ("output_scale", "probability"),
-        ("lime_weighted_r2", round(l["score"], 6)), ("lime_surrogate_prediction", round(l["local_pred"], 6)),
-        ("lime_blackbox_prediction", round(l["blackbox"], 6)),
-        ("top3_lime", "|".join(a["top_lime"])), ("top3_shap", "|".join(a["top_shap"])),
-        ("top3_agreement", round(a["topk_agreement"], 4)),
-        ("directional_agreement", "" if a["directional_agreement"] is None else a["directional_agreement"]),
-    ], columns=["item", "value"])
-    buf = io.StringIO()
-    buf.write("# Summary\n")
-    summary.to_csv(buf, index=False)
-    buf.write("\n# Per-answer explanation\n")
-    per.to_csv(buf, index=False)
-    return buf.getvalue().encode("utf-8")
+def split_bar_html(p):
+    q = 1 - p
+    a = max(q * 100, 0.5)
+    b = max(p * 100, 0.5)
+    lab_a = f"{q:.1%}" if q > 0.12 else ""
+    lab_b = f"{p:.1%}" if p > 0.12 else ""
+    return (f'<div class="split"><div style="width:{a}%;background:{DOWN_DARK}">{lab_a}</div>'
+            f'<div style="width:{b}%;background:{UP_DARK}">{lab_b}</div></div>'
+            f'<div class="splitlab"><span>No diabetes {q:.1%}</span><span>Prediabetes or diabetes {p:.1%}</span></div>')
