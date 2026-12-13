@@ -19,21 +19,35 @@ The app takes one person's answers to 21 health and lifestyle questions from the
 
 ## Using the app
 
-1. Enter one person's answers in the four tabs on the left (health conditions, body and general health, lifestyle, background and care). Hover over ⓘ to see the exact survey question. Alternatively, use the sidebar buttons to load a random, low-risk or high-risk respondent from the held-out test set.
-2. Press **Predict and explain**. Inputs are validated first: missing, non-numeric or out-of-range answers are rejected with a message.
-3. The **Estimate** card shows the predicted probability, the predicted class and a gauge that compares the person with the average respondent and the decision threshold.
-4. The tabs under **Why this estimate?** explain the prediction:
-   - **In plain words:** a summary for non-technical users, the biggest drivers and the limitations.
-   - **SHAP:** a waterfall chart plus the baseline E[f(X)], the reconstructed output, the model output and the absolute reconstruction error, all on the probability scale.
-   - **LIME:** a weight chart plus the weighted R² (fidelity) and the black-box and surrogate predictions.
-   - **Do they agree?:** top-3 agreement and directional agreement between LIME and SHAP.
-   - **All answers:** every feature's value, LIME weight and SHAP value.
+The app has three pages (switch in the sidebar):
+
+**Predict and explain**
+1. Answer the 21 questions in four short steps (with a progress bar), or switch to *All questions on one page*. Hover over ⓘ for the exact survey question. To see a full result in two clicks, load a **random**, **low-risk** or **high-risk** respondent from the held-out test set.
+2. Press **Predict and explain**. Inputs are validated first: missing or out-of-range answers are rejected with a message.
+3. The **Estimate** card shows the predicted probability, the predicted class, and a gauge against the average respondent and the decision threshold. For a loaded test respondent it also shows the true label.
+4. The tabs under **Why this estimate?**:
+   - **In plain words:** a summary for non-technical users, the biggest drivers, the limitations, and a **CSV download** of the full result.
+   - **What if?:** change any answer and see the estimate update instantly. Counterfactual suggestions list the realistic changes that lower the estimate most and the shortest path below the threshold.
+   - **SHAP:** an interactive waterfall plus the baseline, reconstructed output, model output and absolute reconstruction error (probability scale).
+   - **LIME:** an interactive weight chart plus weighted R² (fidelity), black-box and surrogate predictions.
+   - **Do they agree?:** top-3 and directional agreement, both top-3 lists, all 21 values.
+   - **Stability check:** re-runs LIME with five seeds for this person and shows how stable the top answers are.
+
+**Model insights:** model comparison, accuracy vs interpretability, global SHAP importance, the 30-respondent explanation evaluation, the three cases and the seed-stability result, all read from `experiments/`.
+
+**How to read the results:** a plain-language guide and glossary.
+
+Orange always means "raises the estimate" and blue "lowers it" (a colour-blind-safe palette). The app only loads saved artifacts and queries the model; nothing is retrained.
 
 ## Repository layout
 
 ```
-app.py                     Streamlit app (inference only, never retrains)
-xai_utils.py               Shared code: schema, validation, LIME/SHAP wrappers, agreement, plain-language text, charts
+app.py                     Streamlit entry point: page setup and navigation (inference only, never retrains)
+views/predict.py           Predict and explain page (input, estimate, SHAP, LIME, what-if, stability check)
+views/insights.py          Model insights page (reads experiments/)
+views/guide.py             How to read the results (guide and glossary)
+app_shared.py              App helpers: cached artifact loading, charts, what-if/counterfactual search, stability check, CSV export
+xai_utils.py               Shared with the notebook: schema, validation, LIME/SHAP wrappers, agreement, plain-language text
 .streamlit/config.toml     App theme
 notebooks/Project2_ExplainableML.ipynb   Colab notebook: EDA, tuning, evaluation, explanation study, artifacts
 artifacts/                 Created by the notebook, loaded by the app
