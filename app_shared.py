@@ -57,6 +57,17 @@ CSS = """
         font-size: 0.9rem;}
 .split div {display: flex; align-items: center; padding: 0 10px; color: #fff; white-space: nowrap;}
 .splitlab {display: flex; justify-content: space-between; font-size: 0.82rem; color: #9AA4AF;}
+.pair {display: grid; grid-template-columns: 1fr 1.25fr; gap: 1.2rem; align-items: stretch; margin: 0.2rem 0 0.6rem;}
+.pair .box {margin: 0; height: 100%; display: flex; flex-direction: column;}
+.verdict {margin-top: auto; padding: 10px 12px; border-radius: 10px; background: rgba(20,184,166,0.12);
+          border-left: 4px solid #14B8A6; font-size: 0.95rem;}
+.tiles {display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0 10px;}
+.tile {background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px;
+       padding: 8px 10px; text-align: center;}
+.tile .k {font-size: 0.75rem; color: #9AA4AF;}
+.tile .v {font-size: 1.35rem; font-weight: 700; line-height: 1.3;}
+.tile .h {font-size: 0.75rem; color: #9AA4AF;}
+@media (max-width: 800px) {.pair {grid-template-columns: 1fr;}}
 .cards {display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; margin: 8px 0;}
 .card {background: rgba(20,184,166,0.07); border: 1px solid rgba(20,184,166,0.25); border-radius: 12px;
        padding: 10px 12px;}

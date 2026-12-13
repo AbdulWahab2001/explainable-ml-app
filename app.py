@@ -113,12 +113,19 @@ if submitted:
 
 res = ss.get("result")
 
+def _pct(p):
+    return "under 0.1%" if p < 0.001 else (f"{p:.1%}" if p < 0.1 else f"{p:.0%}")
+
+
+def _times(p):
+    r = p / BASE_RATE
+    return "less than 0.1×" if r < 0.1 else f"{r:.1f}×"
+
+
 # ----------------------------------------------------------------------------- plain language
 def plain_words(res):
     s, l, a = res["shap"], res["lime"], res["agreement"]
     p1 = res["proba"]
-    band, _ = sh.fidelity_band(l["score"])
-    n_sh = len(a["shared"])
     x = res["x"]
     phi = np.asarray(s["phi"])
     ups = [i for i in np.argsort(-phi) if phi[i] > 0.0005][:3]
@@ -132,9 +139,9 @@ def plain_words(res):
 
     above = p1 >= THRESHOLD
     st.markdown(
-        f'<div class="box"><h4>What the model says</h4>The model estimates a <b>{p1:.0%}</b> chance that a person with '
+        f'<div class="box"><h4>What the model says</h4>The model estimates a <b>{_pct(p1)}</b> chance that a person with '
         f'these answers has prediabetes or diabetes. The average person is at {s["base"]:.0%}. Because the estimate is '
-        f'{"at or above" if above else "below"} the {THRESHOLD:.0%} threshold, the person is classified as '
+        f'{"at or above" if above else "below"} the {THRESHOLD:.1%} threshold, the person is classified as '
         f'<b>{"likely" if above else "unlikely"}</b> to have it.</div>', unsafe_allow_html=True)
     st.markdown(
         '<div class="box"><h4>What moved the estimate</h4>'
@@ -142,9 +149,15 @@ def plain_words(res):
         + ('<div class="down" style="margin-top:6px">Lowered it most</div><ul>' + "".join(_li(i) for i in downs) + "</ul>"
            if downs else "")
         + "</div>", unsafe_allow_html=True)
+
+
+def trust_section(res):
+    s, l, a = res["shap"], res["lime"], res["agreement"]
+    band, bcol = sh.fidelity_band(l["score"])
+    n_sh = len(a["shared"])
     trust = [
         f"<li><b>SHAP</b> is exact: the contributions add up to the estimate (error {s['abs_error']:.0e}).</li>",
-        f"<li><b>LIME</b> fit is <b>{band}</b> (R² {l['score']:.2f})"
+        f"<li><b>LIME</b> fit is {sh.chip(band, bcol)} (R² {l['score']:.2f})"
         + (", good enough to rely on." if l["score"] >= 0.7 else
            ", below the 0.7 level needed to trust it alone, so treat it as a cross-check.") + "</li>",
         f"<li>The two methods share <b>{n_sh} of 3</b> top answers"
@@ -152,10 +165,22 @@ def plain_words(res):
            (" and agree on their direction." if a["directional_agreement"] == 1 else " but differ on direction."))
         + "</li>",
     ]
-    st.markdown(f'<div class="box"><h4>How much to trust this</h4><ul>{"".join(trust)}</ul></div>', unsafe_allow_html=True)
-    with st.expander("⚠️ Limitations of these explanations", expanded=True):
-        for t in xu.LIMITATIONS:
-            st.markdown(f"- {t}")
+    lim = "".join(f"<li>{t}</li>" for t in xu.LIMITATIONS)
+    exact = s["abs_error"] < 1e-6
+    tiles = (f'<div class="tiles">'
+             f'<div class="tile"><div class="k">SHAP error</div><div class="v">{s["abs_error"]:.0e}</div>'
+             f'<div class="h">{"exact ✓" if exact else "gap"}</div></div>'
+             f'<div class="tile"><div class="k">LIME fit R²</div><div class="v">{l["score"]:.2f}</div>'
+             f'<div class="h">{sh.chip(band, bcol)}</div></div>'
+             f'<div class="tile"><div class="k">Top-3 shared</div><div class="v">{n_sh}/3</div>'
+             f'<div class="h">LIME vs SHAP</div></div></div>')
+    verdict = ("Both methods can be relied on for this person." if l["score"] >= 0.7 and n_sh >= 2 else
+               "Rely on SHAP for this person; use LIME only as a cross-check." if l["score"] < 0.7 else
+               "Both fit well, but they rank the answers differently, so read SHAP first.")
+    st.markdown(f'<div class="pair"><div class="box"><h4>How much to trust this</h4>{tiles}<ul>{"".join(trust)}</ul>'
+                f'<div class="verdict">Overall: <b>{verdict}</b></div></div>'
+                f'<div class="box"><h4>⚠️ Limitations of these explanations</h4><ul>{lim}</ul></div></div>',
+                unsafe_allow_html=True)
 
 
 # ----------------------------------------------------------------------------- prediction
@@ -176,7 +201,7 @@ with right:
         verdict = ("Predicted class 1: prediabetes or diabetes" if above else "Predicted class 0: no diabetes")
         st.markdown(f'<div class="risk-card" style="background:{colour}"><div class="label">{verdict}</div>'
                     f'<div class="big">{p1:.1%}</div><div class="sub">estimated chance of prediabetes or diabetes, '
-                    f'{p1 / BASE_RATE:.1f}× the average respondent ({BASE_RATE:.0%}). Class 1 is predicted at '
+                    f'{_times(p1)} the average respondent ({BASE_RATE:.0%}). Class 1 is predicted at '
                     f'{THRESHOLD:.1%} or above.</div></div>', unsafe_allow_html=True)
         st.markdown(sh.split_bar_html(p1), unsafe_allow_html=True)
         fig = sh.gauge_figure(p1, res["shap"]["base"], THRESHOLD)
@@ -198,6 +223,9 @@ if res is None:
 
 s, l, a = res["shap"], res["lime"], res["agreement"]
 p1 = res["proba"]
+
+st.markdown("<div style='height:0.4rem'></div>", unsafe_allow_html=True)
+trust_section(res)
 
 # ----------------------------------------------------------------------------- explanations
 st.divider()
