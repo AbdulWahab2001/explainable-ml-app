@@ -6,9 +6,8 @@ import app_shared as sh
 META = sh.load_artifacts()[0]
 THR = float(META["threshold"])
 
-st.title("📖 How to read the results")
-st.markdown("A short guide for anyone, no machine-learning background needed. "
-            "The app gives an **estimate**, then explains it in several ways.")
+sh.hero("📖 How to read the results", "A short guide for anyone, no machine-learning background needed.")
+st.markdown("The app gives an **estimate**, then explains it in several ways.")
 
 st.subheader("1. The estimate")
 st.markdown(

@@ -11,8 +11,8 @@ META, MODEL, _, _, _ = sh.load_artifacts()
 E = sh.load_experiments()
 FIG = sh.EXP / "figures"
 
-st.title("📊 Model insights")
-st.markdown("How the model was chosen and how far its explanations can be trusted. Every number on this page "
+sh.hero("📊 Model insights", "How the model was chosen and how far its explanations can be trusted.")
+st.markdown("Every number on this page "
             "comes from the saved records of our Colab run (the `experiments/` folder); nothing is recomputed.")
 
 # ----------------------------------------------------------------------------- headline

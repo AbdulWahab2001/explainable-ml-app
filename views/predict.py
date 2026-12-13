@@ -75,27 +75,28 @@ with st.sidebar:
 
 # ----------------------------------------------------------------------------- header
 res = ss.get("result")
-st.title("🩺 Diabetes Risk Explainer")
-st.markdown("Answer 21 short health and lifestyle questions. The app estimates the chance of "
-            "**prediabetes or diabetes** and shows **which answers drove that estimate**.")
+sh.hero("🩺 Diabetes Risk Explainer",
+        "Answer 21 short health and lifestyle questions. See the estimated chance of prediabetes or diabetes, "
+        "and which answers drove it.",
+        tag="XGBoost · explained with SHAP and LIME · CDC survey of 253,680 people")
 with st.expander("New here? How it works in 30 seconds", expanded=res is None):
     g1, g2, g3, g4 = st.columns(4)
-    g1.markdown('<div class="hint"><b>1. Answer</b><br>Go through 4 short steps, or load an example '
-                'from the sidebar.</div>', unsafe_allow_html=True)
-    g2.markdown('<div class="hint"><b>2. Predict</b><br>Press <b>Predict and explain</b>. It takes a '
-                'second or two.</div>', unsafe_allow_html=True)
-    g3.markdown('<div class="hint"><b>3. Read why</b><br>Start with <b>In plain words</b>. '
-                '<span class="legend-up">Orange</span> raises the estimate, '
-                '<span class="legend-down">blue</span> lowers it.</div>', unsafe_allow_html=True)
-    g4.markdown('<div class="hint"><b>4. Explore</b><br>Use <b>What if?</b> to see how changing '
-                'answers would move the estimate.</div>', unsafe_allow_html=True)
+    g1.markdown(sh.hint(0, "1. Answer", "Go through 4 short steps, or load an example from the sidebar."),
+                unsafe_allow_html=True)
+    g2.markdown(sh.hint(1, "2. Predict", "Press <b>Predict and explain</b>. It takes a second or two."),
+                unsafe_allow_html=True)
+    g3.markdown(sh.hint(2, "3. Read why", 'Start with <b>In plain words</b>. <span class="legend-up">Orange</span> '
+                        'raises the estimate, <span class="legend-down">blue</span> lowers it.'),
+                unsafe_allow_html=True)
+    g4.markdown(sh.hint(3, "4. Explore", "Use <b>What if?</b> to see how changing answers would move the estimate."),
+                unsafe_allow_html=True)
     st.caption("A course project, not a medical tool. Only a blood test and a clinician can diagnose diabetes.")
 
 left, right = st.columns([1.15, 1], gap="large")
 
 # ----------------------------------------------------------------------------- input
 with left:
-    st.subheader("1. Answers")
+    sh.section(1, "Answers")
     mode = st.radio("How would you like to answer?", ["Step by step", "All questions on one page"],
                     horizontal=True, key="mode", label_visibility="collapsed")
     with st.container(border=True):
@@ -146,7 +147,7 @@ if predict:
 
 # ----------------------------------------------------------------------------- estimate card
 with right:
-    st.subheader("2. Estimate")
+    sh.section(2, "Estimate")
     if res is None:
         with st.container(border=True):
             st.markdown("**No estimate yet.**  \nAnswer the questions on the left, or try an example:")
@@ -192,7 +193,7 @@ if res is None:
 s, l, a = res["shap"], res["lime"], res["agreement"]
 p1 = res["proba"]
 st.divider()
-st.subheader("3. Why this estimate?")
+sh.section(3, "Why this estimate?")
 st.markdown('Both methods explain the same number, the predicted probability, using the 21 original answers. '
             '<span class="legend-up">Orange</span> pushes the estimate up, '
             '<span class="legend-down">blue</span> pushes it down. Values are percentage points.',
