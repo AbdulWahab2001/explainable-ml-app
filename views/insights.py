@@ -37,7 +37,7 @@ if tmet is not None:
     spec = {
         "height": 190, "width": "container",
         "layer": [
-            {"mark": {"type": "rule", "color": "#D0D5DA"},
+            {"mark": {"type": "rule", "color": "#3A414C"},
              "encoding": {"y": {"field": "model", "type": "nominal", "sort": "-x", "axis": {"title": None}},
                           "x": {"datum": lo}, "x2": {"field": "roc_auc"}}},
             {"mark": {"type": "point", "filled": True, "size": 160},

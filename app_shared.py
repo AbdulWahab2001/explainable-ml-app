@@ -20,16 +20,17 @@ ART = ROOT / "artifacts"
 EXP = ROOT / "experiments"
 
 # Colour-blind-safe palette (orange vs blue instead of red vs green)
-UP = "#D95F02"       # raises the estimate
-DOWN = "#1F78B4"     # lowers the estimate
-UP_DARK = "#A6470A"
-DOWN_DARK = "#174F7A"
-GREY = "#7F8C8D"
-INK = "#1B2631"
+UP = "#F5853F"       # raises the estimate (orange, tuned for a dark page)
+DOWN = "#4EA1E8"     # lowers the estimate (blue, tuned for a dark page)
+UP_DARK = "#B4530C"
+DOWN_DARK = "#1D5F96"
+GREY = "#9AA4AF"
+INK = "#E6EDF3"
+PANEL = "#1C2027"     # chart background
 
 CSS = """
 <style>
-:root {--brand: #0F766E; --brand2: #4338CA; --brand-soft: rgba(15,118,110,0.08); --brand-line: rgba(15,118,110,0.22);}
+:root {--brand: #14B8A6; --brand-text: #5EEAD4; --brand-soft: rgba(20,184,166,0.10); --brand-line: rgba(20,184,166,0.30);}
 .block-container {padding-top: 4.2rem; padding-bottom: 3rem; max-width: 1250px;}
 .hero {background: linear-gradient(120deg, #0F766E 0%, #0E7490 45%, #4338CA 100%); border-radius: 18px;
        padding: 22px 28px; margin-bottom: 14px; color: #fff;}
@@ -38,19 +39,19 @@ CSS = """
 .hero .tag {display: inline-block; background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.35);
             border-radius: 999px; padding: 2px 12px; font-size: 0.8rem; margin-top: 10px; color: #fff;}
 .sec {display: flex; align-items: center; gap: 10px; font-size: 1.45rem; font-weight: 700; margin: 6px 0 10px;}
-.sec .num {background: var(--brand); color: #fff; width: 32px; height: 32px; border-radius: 50%; display: inline-flex;
+.sec .num {background: #0D9488; color: #fff; width: 32px; height: 32px; border-radius: 50%; display: inline-flex;
            align-items: center; justify-content: center; font-size: 1rem; font-weight: 700;}
 .hint {border-radius: 12px; padding: 12px 14px; font-size: 0.95rem; min-height: 120px; color: inherit;
        border: 1px solid rgba(128,128,128,0.22); border-top: 5px solid var(--c); background: var(--bg);}
 .hint b.t {color: var(--c); font-size: 1rem;}
 div[data-testid="stMetric"] {background: var(--brand-soft); border: 1px solid var(--brand-line);
        border-radius: 12px; padding: 10px 14px;}
-div[data-testid="stMetricValue"] {font-size: 1.5rem; color: var(--brand);}
+div[data-testid="stMetricValue"] {font-size: 1.5rem; color: var(--brand-text);}
 button[kind="primary"], button[data-testid="stBaseButton-primary"] {font-size: 1.05rem; font-weight: 700;
        padding: 0.6rem 1.4rem; border-radius: 10px;
        background: linear-gradient(120deg, #0F766E 0%, #0E7490 100%); border: none;}
 button[kind="secondary"], button[data-testid="stBaseButton-secondary"] {border-radius: 10px; border-color: var(--brand-line);}
-section[data-testid="stSidebar"] h2, section[data-testid="stSidebar"] h3 {color: var(--brand);}
+section[data-testid="stSidebar"] h2, section[data-testid="stSidebar"] h3 {color: var(--brand-text);}
 .stTabs [data-baseweb="tab"] {font-weight: 600;}
 .risk-card {border-radius: 16px; padding: 18px 22px; margin-bottom: 10px; color: #fff;}
 .risk-card .big {font-size: 2.8rem; font-weight: 800; line-height: 1.1;}
@@ -58,12 +59,12 @@ section[data-testid="stSidebar"] h2, section[data-testid="stSidebar"] h3 {color:
 .risk-card .sub {font-size: 0.92rem; margin-top: 4px;}
 .pill {display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.8rem;
        font-weight: 600; margin-left: 6px; color: #fff;}
-.legend-up {color: #D95F02; font-weight: 700;} .legend-down {color: #1F78B4; font-weight: 700;}
+.legend-up {color: #F5853F; font-weight: 700;} .legend-down {color: #4EA1E8; font-weight: 700;}
 </style>
 """
 
-HINT_COLOURS = [("#0F766E", "rgba(15,118,110,0.08)"), ("#4338CA", "rgba(67,56,202,0.08)"),
-                ("#D95F02", "rgba(217,95,2,0.08)"), ("#7C3AED", "rgba(124,58,237,0.08)")]
+HINT_COLOURS = [("#2DD4BF", "rgba(45,212,191,0.07)"), ("#818CF8", "rgba(129,140,248,0.08)"),
+                ("#FB923C", "rgba(251,146,60,0.08)"), ("#C084FC", "rgba(192,132,252,0.08)")]
 
 
 def hero(title, subtitle, tag=None):
@@ -80,9 +81,11 @@ def hint(i, title, body):
     return (f'<div class="hint" style="--c:{c};--bg:{bg}"><b class="t">{title}</b><br>{body}</div>')
 
 
-VL_CONFIG = {"font": "sans-serif", "view": {"stroke": None}, "background": "#FFFFFF", "padding": 10,
-             "axis": {"labelFontSize": 12, "titleFontSize": 12, "grid": False},
-             "legend": {"labelFontSize": 12}}
+VL_CONFIG = {"font": "sans-serif", "view": {"stroke": None}, "background": "#1C2027", "padding": 12,
+             "axis": {"labelFontSize": 12, "titleFontSize": 12, "grid": False, "labelColor": "#C9D1D9",
+                      "titleColor": "#C9D1D9", "domainColor": "#4B5563", "tickColor": "#4B5563"},
+             "legend": {"labelFontSize": 12, "labelColor": "#C9D1D9", "titleColor": "#C9D1D9"},
+             "text": {"color": "#E6EDF3"}}
 
 
 # ----------------------------------------------------------------------------- loading
@@ -310,25 +313,27 @@ def stability_spec(long_df, order):
 
 def gauge_figure(p, base, thr):
     import matplotlib.pyplot as plt
-    fig, ax = plt.subplots(figsize=(6.4, 1.35))
-    ax.axvspan(0, thr, color=DOWN, alpha=0.13, lw=0)
-    ax.axvspan(thr, 1, color=UP, alpha=0.13, lw=0)
+    fig, ax = plt.subplots(figsize=(6.4, 1.35), facecolor=PANEL)
+    ax.set_facecolor(PANEL)
+    ax.axvspan(0, thr, color=DOWN, alpha=0.22, lw=0)
+    ax.axvspan(thr, 1, color=UP, alpha=0.22, lw=0)
     ax.axvline(thr, color=GREY, ls="--", lw=1)
     ax.axvline(base, color=GREY, lw=1)
     ax.plot([p], [0.62], marker="v", ms=15, color=INK, clip_on=False)
     ha = "left" if p < 0.1 else ("right" if p > 0.9 else "center")
     ax.text(p, 1.04, f"This person {p:.1%}" if p < 0.1 else f"This person {p:.0%}", ha=ha, va="bottom",
-            fontsize=9.5, fontweight="bold", transform=ax.get_xaxis_transform())
+            fontsize=9.5, fontweight="bold", color=INK, transform=ax.get_xaxis_transform())
     ax.text(base - 0.008, 0.14, f"average {base:.0%}", ha="right", va="center", fontsize=7.5, color=GREY)
     ax.text(thr + 0.008, 0.14, f"threshold {thr:.0%}", ha="left", va="center", fontsize=7.5, color=GREY)
     ax.set_xlim(0, 1)
     ax.set_ylim(0, 1)
     ax.set_yticks([])
     ax.set_xticks([0, 0.25, 0.5, 0.75, 1])
-    ax.set_xticklabels(["0%", "25%", "50%", "75%", "100%"], fontsize=8)
+    ax.set_xticklabels(["0%", "25%", "50%", "75%", "100%"], fontsize=8, color="#C9D1D9")
     ax.tick_params(axis="x", length=0)
     for s in ["top", "right", "left"]:
         ax.spines[s].set_visible(False)
+    ax.spines["bottom"].set_color("#4B5563")
     fig.tight_layout()
     return fig
 
